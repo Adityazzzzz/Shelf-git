@@ -420,27 +420,29 @@
 /* Spacious Underline Navigation Tabs */
 .repolens-tabs-bar {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
   gap: 16px;
   border-bottom: 1px solid var(--rl-border);
   padding-top: 4px;
-  flex-wrap: wrap;
 }
 
 .repolens-tabs {
   display: flex;
   align-items: center;
-  gap: 18px;
-  overflow-x: auto;
-  scrollbar-width: none;
+  flex-wrap: wrap;
+  flex: 1;
+  min-width: 0;
+  column-gap: 16px;
+  row-gap: 2px;
 }
 
-.repolens-tabs::-webkit-scrollbar {
-  display: none;
+.repolens-tab-archived {
+  flex-shrink: 0;
 }
 
 .repolens-tab {
+  position: relative;
   appearance: none;
   border: 0;
   border-bottom: 2px solid transparent;
@@ -449,14 +451,45 @@
   font-family: var(--rl-font);
   font-size: 13.5px;
   font-weight: 500;
-  padding: 10px 2px 12px;
+  padding: 9px 2px 11px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 7px;
   white-space: nowrap;
-  transition: color 130ms ease, border-color 130ms ease;
+  transition: color 130ms ease, border-color 130ms ease, opacity 130ms ease;
   font-variant-numeric: tabular-nums;
+}
+
+.repolens-tab.is-draggable {
+  cursor: grab;
+}
+
+.repolens-tab.is-draggable:active {
+  cursor: grabbing;
+}
+
+.repolens-tab.is-dragging {
+  opacity: 0.4;
+}
+
+.repolens-tab.is-drop-before::before,
+.repolens-tab.is-drop-after::after {
+  content: "";
+  position: absolute;
+  top: 7px;
+  bottom: 9px;
+  width: 2.5px;
+  border-radius: 999px;
+  background: var(--rl-green);
+}
+
+.repolens-tab.is-drop-before::before {
+  left: -9px;
+}
+
+.repolens-tab.is-drop-after::after {
+  right: -9px;
 }
 
 .repolens-tab:hover {
