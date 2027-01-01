@@ -34,6 +34,7 @@
   let moreMenuOpen = false;
   let creatingTag = false;
   let creatingTagColorId = null;
+  let draggingTagName = null;
   let graphCollapsed = false;
   let currentPage = 1;
   let pageSize = 15;
@@ -454,6 +455,33 @@
     creatingTag = false;
     creatingTagColorId = null;
     render();
+  }
+
+  async function reorderCustomTags(draggedName, targetName, placeAfter = false) {
+    if (!draggedName || !targetName || draggedName === targetName) return;
+    const allTags = getAllAvailableTags();
+    if (!allTags.includes(draggedName) || !allTags.includes(targetName)) return;
+
+    const nextColors = Object.assign({}, settings.tagColors || {});
+    for (const tag of allTags) {
+      if (!nextColors[tag]) {
+        nextColors[tag] = getTagColor(tag).id;
+      }
+    }
+
+    const reordered = allTags.filter((t) => t !== draggedName);
+    let insertIdx = reordered.indexOf(targetName);
+    if (insertIdx === -1) return;
+    if (placeAfter) insertIdx += 1;
+    reordered.splice(insertIdx, 0, draggedName);
+
+    settings.customTags = reordered;
+    settings.tagColors = nextColors;
+    render();
+    await sendMessage({
+      type: 'SAVE_SETTINGS',
+      settings: { customTags: reordered, tagColors: nextColors }
+    });
   }
 
   async function deleteCustomTag(name) {
@@ -987,7 +1015,16 @@
 
   function renderRepoRow(repo) {
     const ann = annotations[repo.fullName] || {};
-    const repoCols = Array.isArray(ann.collections) ? ann.collections : [];
+    const rawCols = Array.isArray(ann.collections) ? ann.collections : [];
+    const tagOrder = getAllAvailableTags();
+    const repoCols = rawCols.slice().sort((a, b) => {
+      const ia = tagOrder.indexOf(a);
+      const ib = tagOrder.indexOf(b);
+      if (ia === -1 && ib === -1) return 0;
+      if (ia === -1) return 1;
+      if (ib === -1) return -1;
+      return ia - ib;
+    });
     const isCore = repoCols.length > 0;
     const rowCls = [
       'repolens-row',
@@ -1988,9 +2025,14 @@
       const tabs = el('div', 'repolens-tabs');
 
       for (const [key, label, count, isCustom] of dynamicTabs) {
-        const tab = el('button', `repolens-tab ${uiState.filter === key ? 'is-active' : ''}`);
+        const tab = el(
+          'button',
+          `repolens-tab ${isCustom ? 'is-draggable' : ''} ${uiState.filter === key ? 'is-active' : ''}`
+        );
         tab.type = 'button';
         if (isCustom) {
+          tab.draggable = true;
+          tab.title = `Filter by "${label}" (drag to reorder)`;
           const dot = el('span', 'repolens-tag-dot');
           dot.style.background = getTagColor(label).hex;
           tab.appendChild(dot);
@@ -2006,6 +2048,49 @@
             deleteCustomTag(label);
           });
           tab.appendChild(del);
+
+          tab.addEventListener('dragstart', (e) => {
+            draggingTagName = label;
+            tab.classList.add('is-dragging');
+            if (e.dataTransfer) {
+              e.dataTransfer.effectAllowed = 'move';
+              e.dataTransfer.setData('text/plain', label);
+            }
+          });
+
+          tab.addEventListener('dragend', () => {
+            draggingTagName = null;
+            tabs.querySelectorAll('.repolens-tab').forEach((n) => {
+              n.classList.remove('is-dragging', 'is-drop-before', 'is-drop-after');
+            });
+          });
+
+          tab.addEventListener('dragover', (e) => {
+            if (!draggingTagName || draggingTagName === label) return;
+            e.preventDefault();
+            if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+            const rect = tab.getBoundingClientRect();
+            const after = e.clientX >= rect.left + rect.width / 2;
+            tab.classList.toggle('is-drop-before', !after);
+            tab.classList.toggle('is-drop-after', after);
+          });
+
+          tab.addEventListener('dragleave', () => {
+            tab.classList.remove('is-drop-before', 'is-drop-after');
+          });
+
+          tab.addEventListener('drop', (e) => {
+            e.preventDefault();
+            const sourceTag =
+              draggingTagName || (e.dataTransfer ? e.dataTransfer.getData('text/plain') : '');
+            const rect = tab.getBoundingClientRect();
+            const after = e.clientX >= rect.left + rect.width / 2;
+            draggingTagName = null;
+            tab.classList.remove('is-drop-before', 'is-drop-after');
+            if (sourceTag && sourceTag !== label) {
+              reorderCustomTags(sourceTag, label, after);
+            }
+          });
         }
 
         tab.addEventListener('click', () => {
