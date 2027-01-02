@@ -1,4 +1,4 @@
-# shelf-git — GitHub Repository Organizer
+# Shelf-git — GitHub Repository Organizer
 
 A Manifest V3 Chrome Extension that turns `github.com/<username>?tab=repositories` into an organized command center for developers with 100+ repositories.
 
